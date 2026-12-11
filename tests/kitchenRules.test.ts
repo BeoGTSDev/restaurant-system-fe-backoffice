@@ -1,7 +1,7 @@
 // Test file: checks kitchenRules.test behavior and protects it from later changes.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateProgressPercent, calculateProgressTone, cleanKitchenItemNote, formatCountdown, formatStatusChangedAt } from "../app/kitchenRules.ts";
+import { calculateProgressPercent, calculateProgressTone, cleanKitchenItemNote, formatCountdown, formatStatusChangedAt } from "../features/kitchen/kitchenRules.ts";
 
 const startedAt = Date.parse("2026-08-01T10:00:00.000Z");
 const item = { status: "Cooking", createdAt: "2026-08-01T09:58:00.000Z", updatedAt: "2026-08-01T10:00:00.000Z", cookingAt: "2026-08-01T10:00:00.000Z", prepMinutes: 10 };
