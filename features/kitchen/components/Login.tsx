@@ -17,7 +17,7 @@ export default function Login({ onSuccess }: { onSuccess: (token: string, user: 
       const response = await staffLogin(staffCode, pin);
       const json = await response.json();
       if (!response.ok) throw new Error(json.message || "Login failed.");
-      if (!json.user.permissions.includes("update_order_status")) throw new Error("This account cannot operate Dish Up.");
+      if (!json.user.permissions.some((permission: string) => ["view_dishup", "manage_expeditor", "update_order_status"].includes(permission))) throw new Error("This account cannot operate Dish Up.");
       onSuccess(json.token, json.user);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Login failed.";

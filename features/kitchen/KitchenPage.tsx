@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import type { Station, KitchenItem, TableTicket, User, KitchenEvent } from "./types";
 import ThemeSwitcher from "../../components/theme/ThemeSwitcher";
@@ -8,6 +8,7 @@ import ExpectedBoard from "./components/ExpectedBoard";
 import StationBoard from "./components/StationBoard";
 import AccessDenied from "./components/AccessDenied";
 import Login from "./components/Login";
+import CancelDialog, { type CancelApproval } from "./components/CancelDialog";
 
 
 export default function DishUp() {
@@ -27,9 +28,13 @@ export default function DishUp() {
   const [events, setEvents] = useState<KitchenEvent[]>([]);
   const [profileOpen, setProfileOpen] = useState(false);
   const [failOpen, setFailOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const stationsLoaded = useRef(false);
   const [focusTableId, setFocusTableId] = useState<number | null>(null);
   const canViewDishUp = Boolean(user?.permissions.some(permission => ["view_dishup", "manage_expeditor", "update_order_status"].includes(permission)));
   const canExpedite = Boolean(user?.permissions.some(permission => ["manage_expeditor", "update_order_status"].includes(permission)));
+  // Same grants the backend requires from the person requesting a cancellation.
+  const canCancel = Boolean(user?.permissions.some(permission => ["create_order", "update_order"].includes(permission)));
   const canWorkStation = Boolean(user?.permissions.some(permission => ["work_kitchen_station", "update_order_status"].includes(permission)));
   const canViewLogs = Boolean(user?.permissions.some(permission => ["view_kitchen_logs", "update_order_status"].includes(permission)));
 
@@ -46,8 +51,12 @@ export default function DishUp() {
   const load = useCallback(async () => {
     if (!token) return;
     try {
-      const config = await api("/kitchen/config", token);
-      setStations(config.data.stations);
+      // Station setup is fixed on the server, so the 2.5s refresh loads it only once.
+      if (!stationsLoaded.current) {
+        const config = await api("/kitchen/config", token);
+        setStations(config.data.stations);
+        stationsLoaded.current = true;
+      }
       if (view === "logs") {
         const result = await api("/kitchen/logs", token);
         setEvents(result.data.events || []);
@@ -112,8 +121,7 @@ export default function DishUp() {
   const runAction = async (action: string, selectedReason = "") => {
     const allowed: Record<string, string[]> = {
       FIRE: ["Pending"], ASAP: ["Pending", "Fired", "Remake"], DONE: ["Pickup", "Ready"],
-      FAIL: ["Fired", "Cooking", "Pickup", "Ready", "Served"],
-      CANCEL: ["Pending", "Fired", "Cooking", "Pickup", "Ready", "Remake"]
+      FAIL: ["Fired", "Cooking", "Pickup", "Ready", "Served"]
     };
     const actionItems = tables.flatMap(table => table.items).filter(item => selected.includes(item.id));
     const selectedStatuses = actionItems.map(item => item.status);
@@ -131,6 +139,14 @@ export default function DishUp() {
       setFailOpen(false); setSelected([]); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Kitchen action failed."); }
     finally { setUpdating(null); }
+  };
+
+  // Screen action: sends the selected items with the supervisor approval. Errors go back to the dialog.
+  const confirmCancel = async (approval: CancelApproval) => {
+    await api("/kitchen/actions", token, {
+      method: "POST", body: JSON.stringify({ itemIds: selected, action: "CANCEL", ...approval })
+    });
+    setCancelOpen(false); setSelected([]); await load();
   };
 
   if (!hydrated) return null;
@@ -194,7 +210,7 @@ export default function DishUp() {
       {canExpedite && <div className={`commandBar ${selected.length ? "enabled" : "disabled"}`} aria-disabled={!selected.length}>
         <button disabled={!actionEnabled("FIRE")} className="fire" onClick={() => runAction("FIRE")}>FIRE</button><button disabled={!actionEnabled("ASAP")} className="asap" onClick={() => runAction("ASAP")}>ASAP</button>
         <button disabled={!actionEnabled("DONE")} className="done" onClick={() => runAction("DONE")}>DONE</button><button disabled={!actionEnabled("FAIL")} className="fail" onClick={() => setFailOpen(true)}>FAIL</button>
-        <button disabled={!actionEnabled("CANCEL")} className="iconCommand cancel" title="Cancel" onClick={() => runAction("CANCEL")}>×</button>
+        {canCancel && <button disabled={!actionEnabled("CANCEL")} className="iconCommand cancel" title="Cancel" onClick={() => setCancelOpen(true)}>×</button>}
         <button disabled={!actionEnabled("RETURN")} className="iconCommand" title="Return" onClick={() => runAction("RETURN")}>↶</button>
       </div>}
       <ThemeSwitcher />
@@ -219,6 +235,8 @@ export default function DishUp() {
           <button key={reason} onClick={() => runAction("FAIL", reason)}>{reason}</button>)}</div>
       </section>
     </div>}
+
+    {cancelOpen && <CancelDialog count={selected.length} onClose={() => setCancelOpen(false)} onConfirm={confirmCancel} />}
 
     {view === "logs" ? <LogsBoard events={events} filter={filter} onFilter={setFilter} onOpen={async event => {
       setFocusTableId(event.tableId);

@@ -33,6 +33,10 @@ html,body{background:var(--bg-app);color:var(--text-primary)}:focus-visible{outl
 [data-theme="dark"] .stationLabel{background:#173a56;color:var(--text-primary);border-color:#4f83aa}
 [data-theme="dark"] .failDialog>p{color:var(--text-secondary)}
 [data-theme="dark"] .failDialog>div button{background:#3d2026;color:#ffb8bf;border-color:#77404a}
+[data-theme="dark"] .cancelForm label{color:var(--text-secondary)}
+[data-theme="dark"] .cancelForm input{background:#1f2429;color:#fff;border-color:#77404a}
+[data-theme="dark"] .cancelForm button:not([aria-pressed="true"]):not(.cancelConfirm){background:#3d2026;color:#ffb8bf;border-color:#77404a}
+[data-theme="dark"] .cancelForm strong{color:#ff9aa6}
 [data-theme="dark"] .tableTicket,[data-theme="dark"] .stationCard,[data-theme="dark"] .logTable{box-shadow:0 14px 30px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.025)}
 [data-theme="dark"] .topbar{border-top-color:#2196f3;border-bottom-color:#2b465a;box-shadow:0 10px 28px rgba(0,0,0,.3)}
 [data-theme="dark"] .controlbar{background:linear-gradient(90deg,rgba(33,150,243,.14),var(--bg-surface) 42%)}[data-theme="dark"] .controlbar h1{color:#90caf9}
